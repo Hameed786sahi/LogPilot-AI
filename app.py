@@ -8,7 +8,12 @@
 from __future__ import annotations
 
 import streamlit as st
+import logging
 
+logging.basicConfig(
+    level=logging.INFO,
+    format="%(asctime)s %(levelname)s %(name)s: %(message)s",
+)
 st.set_page_config(
     page_title="LogPilot AI",
     page_icon="🛰️",

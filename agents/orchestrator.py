@@ -17,7 +17,7 @@ import json
 import logging
 from typing import Any, Optional
 
-from agents.gemini_client import generate_json
+from agents.gemini_client import generate_json, last_error
 from agents.prompts import (
     ANALYSIS_SYSTEM,
     TOOL_PLANNER_SYSTEM,
@@ -175,15 +175,10 @@ def investigate_question(question: str, *, max_tool_calls: int = 4) -> dict:
         + "\n\n---\n\n## USER QUESTION\n"
         + question
     )
-    plan = generate_json(planner_prompt, temperature=0.1, max_tokens=600)
-    # AFTER:
+     plan = generate_json(planner_prompt, temperature=0.1, max_tokens=2048)
     if not plan or "tool_calls" not in plan:
-        return {
-            "error": (
-                "Tool planner failed — the AI did not return valid JSON. "
-                "Truncation is auto-retried; check server logs if this persists."
-            )
-        }
+        reason = last_error() or "the model did not return valid JSON"
+        return {"error": f"Tool planner failed — {reason}"}
 
     tool_calls = plan.get("tool_calls") or []
     if not isinstance(tool_calls, list):
@@ -215,8 +210,7 @@ def investigate_question(question: str, *, max_tool_calls: int = 4) -> dict:
 
     analysis = generate_json(full_prompt, temperature=0.2, max_tokens=3000)
     if analysis is None:
-        return {"error": "AI analysis failed"}
-
+            return {"error": f"AI analysis failed — {last_error() or 'unknown reason'}"}
     return {
         "question": question,
         "reasoning": plan.get("reasoning"),
