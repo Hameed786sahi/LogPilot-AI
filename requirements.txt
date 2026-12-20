@@ -1,5 +1,5 @@
 streamlit
 plotly
 psutil
-google-genai
+google-genai==2.9.0
 python-dotenv
