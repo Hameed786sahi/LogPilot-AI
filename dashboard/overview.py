@@ -1,4 +1,8 @@
-"""Overview page — KPIs, recent events, severity distribution, live metrics."""
+"""Overview page — KPIs, recent events, severity distribution, live metrics.
+
+Auto-falls back to demo data when no live events are available
+(e.g., on Streamlit Cloud where the Windows-only collector cannot run).
+"""
 from __future__ import annotations
 
 from pathlib import Path
@@ -14,6 +18,17 @@ from dashboard.utils import format_timestamp, time_ago
 from database.db import get_event_counts, get_recent_events
 
 
+def _resolve_source() -> str:
+    """Pick 'live' if live events exist, else 'demo' if demo exists, else 'live'."""
+    live = get_event_counts(source="live")
+    if live["total"] > 0:
+        return "live"
+    demo = get_event_counts(source="demo")
+    if demo["total"] > 0:
+        return "demo"
+    return "live"
+
+
 def render() -> None:
     st.header("📊 Overview")
     st.caption("Real-time summary of Windows system events and machine health.")
@@ -23,7 +38,16 @@ def render() -> None:
 @st.fragment(run_every=f"{POLL_INTERVAL_SECONDS}s")
 def _live_body() -> None:
     """Auto-refreshing body. Re-runs every POLL_INTERVAL_SECONDS."""
-    counts = get_event_counts(source="live")
+    source = _resolve_source()
+
+    if source == "demo":
+        st.info(
+            "🧪 **Demo Mode active** — showing **synthetic sample data**. "
+            "The live collector requires Windows and is not available here. "
+            "Load/clear demo data from **Settings**."
+        )
+
+    counts = get_event_counts(source=source)
 
     c1, c2, c3, c4 = st.columns(4)
     c1.metric("Total Events", f"{counts['total']:,}")
@@ -43,8 +67,8 @@ def _live_body() -> None:
 
     st.divider()
 
-    st.subheader("Recent Events")
-    _render_recent_events()
+    st.subheader(f"Recent Events ({source})")
+    _render_recent_events(source=source)
 
 
 def _render_severity_chart(counts: dict) -> None:
@@ -53,7 +77,10 @@ def _render_severity_chart(counts: dict) -> None:
     colors = [LEVEL_COLORS[l] for l in labels]
 
     if sum(values) == 0:
-        st.info("No events collected yet. Run the collector or wait for the next poll.")
+        st.info(
+            "No events collected yet. On Windows the collector runs automatically; "
+            "on other platforms load **demo data** from Settings."
+        )
         return
 
     fig = go.Figure(
@@ -90,11 +117,11 @@ def _render_system_metrics() -> None:
     if status.running:
         st.success(f"Collector running · last poll {time_ago(status.last_poll_at)}")
     else:
-        st.warning("Collector stopped")
+        st.warning("Collector stopped (Windows-only; expected on cloud)")
 
 
-def _render_recent_events() -> None:
-    events = get_recent_events(limit=20)
+def _render_recent_events(source: str = "live") -> None:
+    events = get_recent_events(limit=20, source=source)
     if not events:
         st.info("No events yet.")
         return
