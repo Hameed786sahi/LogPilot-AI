@@ -1,9 +1,5 @@
-streamlit>=1.37
-plotly>=5.20
-psutil>=5.9
-google-genai>=0.3.0
-python-dotenv>=1.0.0
-pytest>=8.0.0
-notepad requirements.txt
-
-
+streamlit
+plotly
+psutil
+google-genai
+python-dotenv
